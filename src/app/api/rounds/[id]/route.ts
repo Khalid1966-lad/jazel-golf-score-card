@@ -51,11 +51,15 @@ export async function PUT(
     // Update scores
     if (scores && Array.isArray(scores)) {
       for (const score of scores) {
+        // RoundScore's unique key is (roundId, holeNumber, playerIndex);
+        // playerIndex defaults to 0 (main player) when not provided
+        const playerIndex = typeof score.playerIndex === 'number' ? score.playerIndex : 0;
         await db.roundScore.upsert({
           where: {
-            roundId_holeNumber: {
+            roundId_holeNumber_playerIndex: {
               roundId: id,
               holeNumber: score.holeNumber,
+              playerIndex,
             },
           },
           update: {
@@ -71,6 +75,7 @@ export async function PUT(
           create: {
             roundId: id,
             holeNumber: score.holeNumber,
+            playerIndex,
             strokes: score.strokes,
             putts: score.putts,
             fairwayHit: score.fairwayHit,

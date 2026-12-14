@@ -634,7 +634,7 @@ function SectionCard({
                 {/* Show subsections if they exist */}
                 {hasSubsections && (
                   <div className="mt-4 space-y-2">
-                    {section.subsections.map((sub) => (
+                    {section.subsections?.map((sub) => (
                       <SectionCard
                         key={sub.number}
                         section={sub}
@@ -671,7 +671,7 @@ function PartCard({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: part.number * 0.1 }}
+      transition={{ delay: Number(part.number) * 0.1 }}
     >
       <Card className="overflow-hidden hover:shadow-md transition-all">
         {/* Part Header - Click to expand */}
@@ -768,7 +768,7 @@ function RulesOverview({
   rules: Rule[];
   definitions: typeof golfRulesData.definitions;
   onSelectRule: (id: string) => void;
-  onSelectPart: (num: number) => void;
+  onSelectPart: (partNumber: string) => void;
 }) {
   return (
     <div className="space-y-6 pb-20 lg:pb-0">

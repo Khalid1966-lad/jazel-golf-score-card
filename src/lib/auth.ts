@@ -1,6 +1,8 @@
 import { db } from '@/lib/db';
 import { NextAuthOptions } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
+import { hash } from 'bcryptjs';
+import { randomBytes } from 'crypto';
 
 declare module 'next-auth' {
   interface Session {
@@ -30,11 +32,15 @@ export const authOptions: NextAuthOptions = {
         });
         
         if (!existingUser) {
+          // New Google users get an unguessable random password (they sign in via Google OAuth;
+          // `password` is a required column in the users table)
+          const randomPassword = await hash(randomBytes(24).toString('hex'), 12);
           await db.user.create({
             data: {
               email: user.email,
               name: user.name || null,
               avatar: user.image || null,
+              password: randomPassword,
             },
           });
         }

@@ -101,20 +101,18 @@ function getTableClearOrder(): string[] {
   return [...getTableRestoreOrder()].reverse();
 }
 
+import { Prisma } from '@prisma/client';
+
 // Get valid field names for a Prisma model from the DMMF
+// (Prisma 6 removed the private `_baseDmmf`; the public `Prisma.dmmf` exposes the same data)
 function getModelFields(modelName: string): Set<string> {
   try {
-    const dmmf = db._baseDmmf || (db as unknown as { _dmmf: unknown })._dmmf;
-    if (!dmmf) return new Set();
-    
-    const datamodel = (dmmf as { datamodel?: { models?: unknown[] } }).datamodel;
-    const models = datamodel?.models || [];
-    const model = models.find((m: { name: string }) => m.name === modelName);
-    
+    const models = Prisma.dmmf.datamodel.models || [];
+    const model = models.find((m) => m.name === modelName);
+
     if (!model) return new Set();
-    
-    const fields = (model as { fields?: unknown[] }).fields || [];
-    return new Set(fields.map((f: { name: string }) => f.name));
+
+    return new Set(model.fields.map((f) => f.name));
   } catch {
     return new Set();
   }

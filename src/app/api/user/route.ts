@@ -27,17 +27,19 @@ export async function GET(request: NextRequest) {
             },
           },
         })
-      : await db.user.findUnique({
-          where: { id },
-          include: {
-            clubDistances: true,
-            rounds: {
-              include: { course: true },
-              orderBy: { date: 'desc' },
-              take: 10,
+      : id
+        ? await db.user.findUnique({
+            where: { id },
+            include: {
+              clubDistances: true,
+              rounds: {
+                include: { course: true },
+                orderBy: { date: 'desc' },
+                take: 10,
+              },
             },
-          },
-        });
+          })
+        : null;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });

@@ -33,6 +33,10 @@ export async function POST(request: NextRequest) {
       select: { scorecardSnapshot: true },
     });
 
+    if (!existing) {
+      return NextResponse.json({ error: 'Tournament not found' }, { status: 404 });
+    }
+
     if (existing.scorecardSnapshot) {
       return NextResponse.json({ error: 'Scorecard snapshot already exists. Delete the tournament to remove it.' }, { status: 400 });
     }

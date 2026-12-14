@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
   try {
     // Check database connection
     let dbConnected = false;
-    let dbError = null;
+    let dbError: string | null = null;
     
     try {
       await db.$queryRaw`SELECT 1`;
@@ -47,7 +47,14 @@ export async function GET(request: NextRequest) {
     }
 
     // Get list of users (limited info)
-    const users = [];
+    const users: Array<{
+      id: string;
+      name: string | null;
+      email: string;
+      isAdmin: boolean;
+      isSuperAdmin: boolean;
+      createdAt: Date;
+    }> = [];
     if (dbConnected) {
       try {
         const userList = await db.user.findMany({

@@ -64,13 +64,13 @@ const SUPER_ADMIN_EMAILS = [
   'contact@jazelwebagency.com',
 ];
 
-const isSuperAdmin = (email: string | null) => {
+const isSuperAdmin = (email: string | null | undefined) => {
   if (!email) return false;
   return SUPER_ADMIN_EMAILS.includes(email.toLowerCase());
 };
 
 // Check if admin can edit a course (super admin or assigned to them)
-const canEditCourse = (course: { adminId: string | null }, userEmail: string | null, userId: string | null) => {
+const canEditCourse = (course: { adminId: string | null }, userEmail: string | null | undefined, userId: string | null | undefined) => {
   if (isSuperAdmin(userEmail)) return true;
   return course.adminId === userId;
 };

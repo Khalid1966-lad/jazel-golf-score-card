@@ -902,7 +902,7 @@ function RoundHistoryCard({
                           )}
                           </div>
                           {(() => {
-                            const sf = calcPlayerStableford(idx + 1, playerHandicap);
+                            const sf = calcPlayerStableford(idx + 1, playerHandicap ?? null);
                             if (sf !== null) {
                               return <span className="text-amber-600 text-[10px] font-semibold pl-6">{sf} stbfd</span>;
                             }
@@ -1131,7 +1131,7 @@ function GPSRangeFinder({
     if (!courseData) return null;
     
     // Find the hole data
-    const holeData = courseData.holes.find(h => h.holeNumber === holeNum);
+    const holeData = courseData.holes?.find(h => h.holeNumber === holeNum);
     
     // If the hole has actual green coordinates stored, use them
     if (holeData?.greenLatitude != null && holeData?.greenLongitude != null) {
@@ -1290,7 +1290,7 @@ function GPSRangeFinder({
                 </SelectContent>
               </Select>
               <span className="text-sm text-muted-foreground">
-                Par {course?.holes.find(h => h.holeNumber === selectedHole)?.par || '-'}
+                Par {course?.holes?.find(h => h.holeNumber === selectedHole)?.par || '-'}
               </span>
             </div>
 
@@ -1357,7 +1357,7 @@ function GPSRangeFinder({
               
               {/* Show indicator if coordinates are estimated */}
               {course && (() => {
-                const holeData = course.holes.find(h => h.holeNumber === selectedHole);
+                const holeData = course.holes?.find(h => h.holeNumber === selectedHole);
                 const hasActualCoords = holeData?.greenLatitude != null && holeData?.greenLongitude != null;
                 return !hasActualCoords ? (
                   <p className="text-xs text-amber-600 mt-2 flex items-center justify-center gap-1">
@@ -3189,7 +3189,8 @@ export default function JazelApp() {
         document.addEventListener('click', clickHandler);
       } else {
         // Android: Try deviceorientationabsolute first (more reliable for compass)
-        if ('ondeviceorientationabsolute' in window) {
+        const hasOrientationAbsolute = 'ondeviceorientationabsolute' in window;
+        if (hasOrientationAbsolute) {
           window.addEventListener('deviceorientationabsolute', handleOrientation as any);
         } else {
           window.addEventListener('deviceorientation', handleOrientation);
@@ -3787,7 +3788,7 @@ export default function JazelApp() {
   // Actually initialize the round after hole selection
   const initializeRound = (course: GolfCourse, numHoles: 9 | 18, holeType: 'front' | 'back') => {
     setSelectedCourse(course);
-    setSelectedTee(course.tees[0]?.id || '');
+    setSelectedTee(course.tees?.[0]?.id || '');
     setSelectedGPSHole(holeType === 'back' ? 10 : 1);
     setHolesPlayed(numHoles);
     setHolesType(holeType);
@@ -4470,7 +4471,7 @@ export default function JazelApp() {
       
       // Separate scores by playerIndex
       const mainPlayerScores = existingScores.filter(s => s.playerIndex === 0);
-      const additionalPlayerScores = existingScores.filter(s => s.playerIndex > 0);
+      const additionalPlayerScores = existingScores.filter(s => (s.playerIndex ?? 0) > 0);
       
       // Create a map of existing scores by hole number for main player
       const scoreMap = new Map(mainPlayerScores.map(s => [s.holeNumber, s]));
@@ -4567,7 +4568,7 @@ export default function JazelApp() {
       // Group scores by playerIndex
       const scoresByPlayer = new Map<number, RoundScore[]>();
       additionalPlayerScores.forEach(s => {
-        const idx = s.playerIndex;
+        const idx = s.playerIndex ?? 0;
         if (!scoresByPlayer.has(idx)) {
           scoresByPlayer.set(idx, []);
         }
@@ -4666,7 +4667,7 @@ export default function JazelApp() {
     
     // Calculate vs par (sum of individual hole differences)
     const vsPar = scores.reduce((total, s) => {
-      const holePar = selectedCourse?.holes.find(h => h.holeNumber === s.holeNumber)?.par || 4;
+      const holePar = selectedCourse?.holes?.find(h => h.holeNumber === s.holeNumber)?.par || 4;
       return total + (s.strokes > 0 ? s.strokes - holePar : 0);
     }, 0);
     
@@ -4747,7 +4748,7 @@ export default function JazelApp() {
     const startHole = holesPlayed === 9 && holesType === 'back' ? 10 : 1;
     const endHole = holesPlayed === 9 ? (holesType === 'back' ? 18 : 9) : (holesPlayed === 18 ? 18 : Math.min(selectedCourse?.totalHoles || 18, 18));
     
-    const results: ('A' | 'B' | null)[] = [];
+    const results: ('A' | 'B' | 'H' | null)[] = [];
     for (let h = startHole; h <= endHole; h++) {
       const hole = (selectedCourse?.holes || []).find(hl => hl.holeNumber === h);
       const mainScore = scores.find(s => s.holeNumber === h);
@@ -5475,7 +5476,7 @@ export default function JazelApp() {
                         </div>
                       )}
                     </div>
-                    {courseDetailDialogCourse.holes.length > 0 && (
+                    {(courseDetailDialogCourse.holes?.length ?? 0) > 0 && (
                       <div className="mt-4">
                         <h4 className="font-medium mb-2">Hole Information</h4>
                         <ScrollArea className="h-48 rounded border">
@@ -5486,7 +5487,7 @@ export default function JazelApp() {
                               ))}
                             </div>
                             <div className="grid grid-cols-9 gap-1 text-center text-xs">
-                              {courseDetailDialogCourse.holes.slice(0, 18).map((hole) => (
+                              {courseDetailDialogCourse.holes?.slice(0, 18).map((hole) => (
                                 <div key={hole.id} className={`p-1 rounded ${
                                   hole.par === 3 ? 'bg-red-100 text-red-700' :
                                   hole.par === 4 ? 'bg-yellow-100 text-yellow-700' :
@@ -5497,7 +5498,7 @@ export default function JazelApp() {
                               ))}
                             </div>
                             <div className="mt-2 text-xs text-muted-foreground text-center">
-                              Par: {courseDetailDialogCourse.holes.slice(0, 18).reduce((sum, h) => sum + h.par, 0)}
+                              Par: {courseDetailDialogCourse.holes?.slice(0, 18).reduce((sum, h) => sum + h.par, 0)}
                             </div>
                           </div>
                         </ScrollArea>
@@ -6858,7 +6859,7 @@ export default function JazelApp() {
                       
                       // Calculate Stableford total (using saved round handicap, locked at time of play)
                       let stablefordTotal: number | null = null;
-                      const roundHandicap = round.playerHandicap ?? user?.handicap;
+                      const roundHandicap = round.playerHandicap ?? user?.handicap ?? null;
                       if (roundHandicap && roundHandicap > 0) {
                         let sfTotal = 0;
                         const hcp = Math.floor(roundHandicap);
@@ -8110,7 +8111,7 @@ export default function JazelApp() {
                                 ) : (index + 1)}
                               </div>
                               <div className="font-medium flex items-center gap-1.5 truncate">
-                                {participant.lockedAt && <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" title="Score validated by admin" />}
+                                {participant.lockedAt && <span className="shrink-0" title="Score validated by admin"><Lock className="w-3.5 h-3.5 text-emerald-600" /></span>}
                                 {participant.user.name || 'Unnamed'}
                                 {participant.isScorer && <span className="text-xs" title="Scorer">📋</span>}
                                 {isWD && participant.wdHole && <span className="text-[10px] text-amber-600">(after H{participant.wdHole})</span>}
@@ -11685,7 +11686,7 @@ export default function JazelApp() {
       {/* Course Map Screen */}
       {showMapScreen && showScorecard && selectedCourse && (
         <CourseMap
-          course={selectedCourse}
+          course={{ ...selectedCourse, holes: selectedCourse.holes || [] }}
           currentHole={selectedGPSHole}
           onHoleChange={setSelectedGPSHole}
           distanceUnit={distanceUnit}

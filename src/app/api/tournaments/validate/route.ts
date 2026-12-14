@@ -87,6 +87,10 @@ export async function POST(request: NextRequest) {
           select: { scorecardSnapshot: true, courseId: true },
         });
 
+        if (!tournamentWithSnapshot) {
+          return NextResponse.json({ error: 'Tournament not found' }, { status: 404 });
+        }
+
         if (!tournamentWithSnapshot.scorecardSnapshot) {
           // Auto-create snapshot using same logic as /api/tournaments/snapshot
           try {

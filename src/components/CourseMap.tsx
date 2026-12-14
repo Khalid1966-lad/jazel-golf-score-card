@@ -8,6 +8,12 @@ import { toast } from 'sonner';
 // Import Leaflet CSS
 import 'leaflet/dist/leaflet.css';
 
+// leaflet-rotate patches L.Map with bearing methods at runtime; Leaflet's types don't include them.
+type RotatableMap = L.Map & {
+  getBearing?: () => number;
+  setBearing?: (bearing: number) => void;
+};
+
 // Types
 interface CourseHole {
   id: string;
@@ -42,6 +48,7 @@ interface WeatherData {
     windDirection: string;
     windSpeed: number;
   };
+  updatedAt?: string;
 }
 
 interface CourseMapProps {
@@ -145,7 +152,7 @@ export default function CourseMap({
   const [driverDistanceActive, setDriverDistanceActive] = useState(false);
   const [driverDistanceOrigin, setDriverDistanceOrigin] = useState<{ lat: number; lon: number } | null>(null);
   const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
+  const mapInstanceRef = useRef<RotatableMap | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const greenMarkerRef = useRef<L.Marker | null>(null);
   const teeMarkerRef = useRef<L.Marker | null>(null);
@@ -302,13 +309,15 @@ export default function CourseMap({
       // Import leaflet-rotate to add rotation support
       return import('leaflet-rotate').then(() => {
         // Create map with rotation enabled
-        const map = LDefault.map(mapRef.current!, {
+        // leaflet-rotate adds rotate/touchRotate options at runtime (not in Leaflet's types)
+        const mapOptions: L.MapOptions & { rotate?: boolean; touchRotate?: boolean; rotateControl?: boolean } = {
           zoomControl: false,
           attributionControl: true,
           rotate: true,
           touchRotate: true,
           rotateControl: false
-        }).setView([course.latitude, course.longitude], 15);
+        };
+        const map: RotatableMap = LDefault.map(mapRef.current!, mapOptions).setView([course.latitude, course.longitude], 15);
 
         return { map, LDefault };
       }).catch(() => {
@@ -324,7 +333,9 @@ export default function CourseMap({
     }).then((result) => {
       if (!result) return;
       
-      const { map, LDefault } = result;
+      const { map: resultMap, LDefault } = result;
+      // leaflet-rotate adds bearing methods at runtime; the typeof guards below check support
+      const map = resultMap as RotatableMap;
 
       // Add initial tile layer (satellite by default for golf courses)
       tileLayerRef.current = LDefault.tileLayer(satelliteLayer, {
@@ -354,7 +365,7 @@ export default function CourseMap({
       if (typeof map.getBearing === 'function') {
         map.on('rotate', () => {
           try {
-            const bearing = map.getBearing();
+            const bearing = map.getBearing!();
             setMapRotation(bearing);
           } catch (e) {
             // Ignore rotation errors
@@ -494,7 +505,8 @@ export default function CourseMap({
         document.addEventListener('click', clickHandler);
       } else {
         // Android: Try deviceorientationabsolute first (more reliable for compass)
-        if ('ondeviceorientationabsolute' in window) {
+        const hasOrientationAbsolute = 'ondeviceorientationabsolute' in window;
+        if (hasOrientationAbsolute) {
           window.addEventListener('deviceorientationabsolute', handleOrientation as any);
         } else {
           window.addEventListener('deviceorientation', handleOrientation);

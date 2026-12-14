@@ -170,7 +170,18 @@ export async function GET(request: NextRequest) {
     const weatherInfo = weatherMap[current.weather_code] || { description: 'Unknown', icon: 'cloud' };
 
     // Process hourly forecast
-    const hourlyForecast = [];
+    const hourlyForecast: Array<{
+      time: string;
+      hour: number;
+      temperature: number;
+      weatherCode: number;
+      weatherDescription: string;
+      weatherIcon: string;
+      windSpeed: number;
+      precipitationProbability: number;
+      precipitation: number;
+      isNight: boolean;
+    }> = [];
     
     for (let i = 0; i < data.hourly.time.length; i++) {
       const hourTime = new Date(data.hourly.time[i]);

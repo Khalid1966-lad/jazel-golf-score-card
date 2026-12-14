@@ -62,7 +62,7 @@ export async function PUT(request: NextRequest) {
     }
 
     // Update each participant's group assignment
-    const results = [];
+    const results: { groupLetter: string | null }[] = [];
     for (const assignment of assignments) {
       const { userId, groupLetter, positionInGroup, teeTime } = assignment;
       
@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
       : startMinutes + (currentGroupLetter.charCodeAt(0) - 'A'.charCodeAt(0)) * interval;
 
     // Assign participants
-    const results = [];
+    const results: { groupLetter: string | null }[] = [];
     for (const participant of participants) {
       // Update participant
       const updated = await db.tournamentParticipant.update({
