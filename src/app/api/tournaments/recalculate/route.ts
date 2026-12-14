@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
+import { computeCountback } from '@/lib/tournament-ranking';
 
 // POST /api/tournaments/recalculate - Recalculate all tournament leaderboard scores from actual round data
 // grossScore = brut vs par = sum of (strokes - par) for each scored hole
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest) {
       holeParMap.set(h.holeNumber, h.par || 4);
       if (h.handicap != null) holeHcpIndexMap.set(h.holeNumber, h.handicap);
     });
+    const holeNumbers = [...new Set((tournament.course?.holes || []).map(h => h.holeNumber))].sort((a, b) => a - b);
+    const totalHoles = holeNumbers.length;
 
     // Get all scoring rounds (including abandoned — round data still exists)
     // NOTE: Only active and completed rounds are processed. Abandoned rounds are skipped
@@ -132,31 +135,47 @@ export async function POST(request: NextRequest) {
     for (const participant of participantsWithUser) {
       const totals = playerTotals.get(participant.userId);
 
-      // For locked and WD participants: only fill in stablefordScore, don't touch their preserved scores
+      // For locked and WD participants: only fill in stablefordScore and ranking
+      // metadata, don't touch their preserved gross/net scores.
       if (participant.lockedAt || participant.withdrawn) {
-        // Still calculate stableford from available hole data
-        let stablefordPts = 0;
         const hcp = Math.floor(participant.lockedAt && participant.scoreSnapshot
           ? JSON.parse(participant.scoreSnapshot).handicap || participant.user.handicap || 0
           : totals?.handicap || participant.user.handicap || 0);
         const strokes = totals?.perHoleStrokes || new Map<number, number>();
-        if (strokes.size > 0) {
-          strokes.forEach((s, holeNum) => {
-            const par = holeParMap.get(holeNum) || 4;
-            const holeSI = holeHcpIndexMap.get(holeNum) || 0;
-            const strokesRcvd = hcp > 0 ? (Math.floor(hcp / 18) + (holeSI <= (hcp % 18) ? 1 : 0)) : 0;
-            const netVsParHole = (s - strokesRcvd) - par;
-            if (netVsParHole <= -3) stablefordPts += 5;
-            else if (netVsParHole === -2) stablefordPts += 4;
-            else if (netVsParHole === -1) stablefordPts += 3;
-            else if (netVsParHole === 0) stablefordPts += 2;
-            else if (netVsParHole === 1) stablefordPts += 1;
-          });
-          await db.tournamentParticipant.update({
-            where: { tournamentId_userId: { tournamentId, userId: participant.userId } },
-            data: { stablefordScore: stablefordPts },
-          });
-        }
+        const isWithdrawn = !!participant.withdrawn;
+        const scoredHoles = totals?.scoredHoles || 0;
+        // A locked participant's scores are final even when they were entered
+        // manually (no per-hole data), so treat them as finished.
+        const holesCompleted = isWithdrawn
+          ? scoredHoles
+          : scoredHoles > 0 ? scoredHoles : totalHoles;
+        const completed = isWithdrawn ? false : true;
+        const countback = computeCountback(strokes, holeNumbers);
+
+        let stablefordPts = 0;
+        strokes.forEach((s, holeNum) => {
+          const par = holeParMap.get(holeNum) || 4;
+          const holeSI = holeHcpIndexMap.get(holeNum) || 0;
+          const strokesRcvd = hcp > 0 ? (Math.floor(hcp / 18) + (holeSI <= (hcp % 18) ? 1 : 0)) : 0;
+          const netVsParHole = (s - strokesRcvd) - par;
+          if (netVsParHole <= -3) stablefordPts += 5;
+          else if (netVsParHole === -2) stablefordPts += 4;
+          else if (netVsParHole === -1) stablefordPts += 3;
+          else if (netVsParHole === 0) stablefordPts += 2;
+          else if (netVsParHole === 1) stablefordPts += 1;
+        });
+
+        await db.tournamentParticipant.update({
+          where: { tournamentId_userId: { tournamentId, userId: participant.userId } },
+          data: {
+            stablefordScore: strokes.size > 0 ? stablefordPts : undefined,
+            holesCompleted,
+            completed,
+            countbackLast3: countback.last3,
+            countbackLast6: countback.last6,
+            countbackLast9: countback.last9,
+          },
+        });
         continue;
       }
 
@@ -171,10 +190,18 @@ export async function POST(request: NextRequest) {
             netScore: null,
             stablefordScore: null,
             scoredAt: null,
+            countbackLast3: null,
+            countbackLast6: null,
+            countbackLast9: null,
+            holesCompleted: 0,
+            completed: false,
           },
         });
       } else {
         const netVsPar = Math.round((totals.brutVsPar - totals.handicap) * 10) / 10;
+        const countback = computeCountback(totals.perHoleStrokes, holeNumbers);
+        const holesCompleted = totals.scoredHoles;
+        const completed = totalHoles > 0 && holesCompleted >= totalHoles;
 
         // Calculate Stableford points using player handicap + hole Stroke Index
         // Works for ALL players — hcp=0 just means no extra strokes received
@@ -203,6 +230,11 @@ export async function POST(request: NextRequest) {
             grossScore: totals.brutVsPar,
             netScore: netVsPar,
             stablefordScore: stablefordPts,
+            holesCompleted,
+            completed,
+            countbackLast3: countback.last3,
+            countbackLast6: countback.last6,
+            countbackLast9: countback.last9,
           },
         });
       }

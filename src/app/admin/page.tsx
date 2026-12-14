@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { compareParticipants } from '@/lib/tournament-ranking';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -2994,52 +2995,14 @@ export default function AdminPage() {
   const getSortedParticipants = () => {
     if (!selectedTournament?.participants) return [];
     const participants = [...selectedTournament.participants];
-    
-    // WD players always go to the bottom; among WDs, sort by holes completed (more = higher)
-    participants.sort((a, b) => {
-      const aWD = a.withdrawn ? 1 : 0;
-      const bWD = b.withdrawn ? 1 : 0;
-      if (aWD !== bWD) return aWD - bWD;
-      if (aWD && bWD) return (b.wdHole || 0) - (a.wdHole || 0);
-      return 0;
-    });
-    
-    switch (participantSort) {
-      case 'gross':
-        // Sort by gross score (nulls last), then by handicap
-        return participants.sort((a, b) => {
-          const aWD = a.withdrawn ? 1 : 0;
-          const bWD = b.withdrawn ? 1 : 0;
-          if (aWD !== bWD) return aWD - bWD;
-          if (aWD && bWD) return (b.wdHole || 0) - (a.wdHole || 0);
-          if (a.grossScore === null && b.grossScore === null) return (a.user.handicap || 0) - (b.user.handicap || 0);
-          if (a.grossScore === null) return 1;
-          if (b.grossScore === null) return -1;
-          return a.grossScore - b.grossScore;
-        });
-      case 'net':
-        // Sort by net score (nulls last), then by handicap
-        return participants.sort((a, b) => {
-          const aWD = a.withdrawn ? 1 : 0;
-          const bWD = b.withdrawn ? 1 : 0;
-          if (aWD !== bWD) return aWD - bWD;
-          if (aWD && bWD) return (b.wdHole || 0) - (a.wdHole || 0);
-          if (a.netScore === null && b.netScore === null) return (a.user.handicap || 0) - (b.user.handicap || 0);
-          if (a.netScore === null) return 1;
-          if (b.netScore === null) return -1;
-          return a.netScore - b.netScore;
-        });
-      case 'handicap':
-      default:
-        // Sort by handicap (lowest first)
-        return participants.sort((a, b) => {
-          const aWD = a.withdrawn ? 1 : 0;
-          const bWD = b.withdrawn ? 1 : 0;
-          if (aWD !== bWD) return aWD - bWD;
-          if (aWD && bWD) return (b.wdHole || 0) - (a.wdHole || 0);
-          return (a.user.handicap || 0) - (b.user.handicap || 0);
-        });
-    }
+    const mode = participantSort as 'gross' | 'net' | 'handicap';
+    return participants.sort((a, b) =>
+      compareParticipants(
+        { ...a, handicap: a.user?.handicap ?? null },
+        { ...b, handicap: b.user?.handicap ?? null },
+        mode,
+      )
+    );
   };
 
   // Auth checking

@@ -398,6 +398,11 @@ model TournamentParticipant {
   scoreSnapshot   String?   // JSON: current grossScore/netScore when locked
   withdrawn       Boolean  @default(false) // Player withdrew from tournament (WD)
   wdHole          Int?     // Hole number where player withdrew (for display purposes)
+  countbackLast3   Float?   // Countback: sum of raw strokes over the last 3 holes
+  countbackLast6   Float?   // Countback: sum of raw strokes over the last 6 holes
+  countbackLast9   Float?   // Countback: sum of raw strokes over the last 9 holes
+  holesCompleted   Int      @default(0) // Number of holes with a recorded score
+  completed        Boolean? // null = not computed yet; true = finished; false = did not finish
   
   tournament      Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)

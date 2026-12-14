@@ -19,7 +19,7 @@ const load = (name) =>
 // and whitespace, so only real structure (models, fields, attributes) is compared.
 const normalize = (text) =>
   text
-    .split('\n')
+    .split(/\r?\n/) // handle CRLF so comment stripping below works on Windows
     .map((line) => line.replace(/\/\/.*$/, '')) // strip comments (standalone and trailing)
     .join('\n')
     .replace(/datasource\s+db\s*\{[^}]*\}/, '') // strip the datasource block (provider difference)

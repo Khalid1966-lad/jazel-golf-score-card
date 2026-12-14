@@ -17,6 +17,7 @@ import {
   Clipboard, Radio, Zap, Lock, Unlock, Table2, Printer, Ban, Undo2
 } from 'lucide-react';
 import Link from 'next/link';
+import { compareParticipants } from '@/lib/tournament-ranking';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -340,6 +341,11 @@ interface TournamentParticipant {
   scoreSnapshot?: string;
   withdrawn?: boolean;
   wdHole?: number | null;
+  holesCompleted?: number;
+  completed?: boolean | null;
+  countbackLast3?: number | null;
+  countbackLast6?: number | null;
+  countbackLast9?: number | null;
   user: {
     id: string;
     name: string | null;
@@ -8104,35 +8110,13 @@ export default function JazelApp() {
                             if (val < 0) return 'text-green-600 font-semibold';
                             return 'font-semibold';
                           };
-                          const sorted = [...selectedTournament.participants].sort((a, b) => {
-                            // WD players always go to the bottom; among WDs, sort by holes completed (more = higher)
-                            const aWD = a.withdrawn ? 1 : 0;
-                            const bWD = b.withdrawn ? 1 : 0;
-                            if (aWD !== bWD) return aWD - bWD;
-                            if (aWD && bWD) {
-                              // Among WDs: player who completed more holes ranks higher
-                              return (b.wdHole || 0) - (a.wdHole || 0);
-                            }
-                            if (participantSort === 'gross') {
-                              if (a.grossScore === null && b.grossScore === null) return (a.user.handicap || 0) - (b.user.handicap || 0);
-                              if (a.grossScore === null) return 1;
-                              if (b.grossScore === null) return -1;
-                              return a.grossScore - b.grossScore;
-                            }
-                            if (participantSort === 'net') {
-                              if (a.netScore === null && b.netScore === null) return (a.user.handicap || 0) - (b.user.handicap || 0);
-                              if (a.netScore === null) return 1;
-                              if (b.netScore === null) return -1;
-                              return a.netScore - b.netScore;
-                            }
-                            if (participantSort === 'stableford') {
-                              if (a.stablefordScore == null && b.stablefordScore == null) return (a.user.handicap || 0) - (b.user.handicap || 0);
-                              if (a.stablefordScore == null) return 1;
-                              if (b.stablefordScore == null) return -1;
-                              return (b.stablefordScore || 0) - (a.stablefordScore || 0); // Higher = better
-                            }
-                            return (a.user.handicap || 0) - (b.user.handicap || 0);
-                          });
+                          const sorted = [...selectedTournament.participants].sort((a, b) =>
+                            compareParticipants(
+                              { ...a, handicap: a.user.handicap },
+                              { ...b, handicap: b.user.handicap },
+                              participantSort,
+                            )
+                          );
                           return sorted.map((participant, index) => {
                             const brut = participant.grossScore;
                             const net = participant.netScore;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import * as XLSX from 'xlsx';
+import { compareParticipants } from '@/lib/tournament-ranking';
 
 // GET - Export tournament to Excel
 export async function GET(request: NextRequest) {
@@ -125,17 +126,13 @@ export async function GET(request: NextRequest) {
     // Leaderboard sheet (sorted by gross score, then net score)
     const leaderboard = sortedParticipants
       .filter(p => p.grossScore !== null)
-      .sort((a, b) => {
-        // WD players go to bottom
-        const aWD = a.withdrawn ? 1 : 0;
-        const bWD = b.withdrawn ? 1 : 0;
-        if (aWD !== bWD) return aWD - bWD;
-        if (aWD && bWD) return (b.wdHole || 0) - (a.wdHole || 0);
-        if (a.grossScore !== null && b.grossScore !== null) {
-          return a.grossScore - b.grossScore;
-        }
-        return 0;
-      });
+      .sort((a, b) =>
+        compareParticipants(
+          { ...a, handicap: a.user.handicap },
+          { ...b, handicap: b.user.handicap },
+          'gross',
+        )
+      );
 
     if (leaderboard.length > 0) {
       const leaderboardHeader = ['Position', 'Player Name', 'Handicap', 'Brut', 'Net', 'Status'];
@@ -168,16 +165,13 @@ export async function GET(request: NextRequest) {
     // Net Score Leaderboard
     const netLeaderboard = sortedParticipants
       .filter(p => p.netScore !== null)
-      .sort((a, b) => {
-        const aWD = a.withdrawn ? 1 : 0;
-        const bWD = b.withdrawn ? 1 : 0;
-        if (aWD !== bWD) return aWD - bWD;
-        if (aWD && bWD) return (b.wdHole || 0) - (a.wdHole || 0);
-        if (a.netScore !== null && b.netScore !== null) {
-          return a.netScore - b.netScore;
-        }
-        return 0;
-      });
+      .sort((a, b) =>
+        compareParticipants(
+          { ...a, handicap: a.user.handicap },
+          { ...b, handicap: b.user.handicap },
+          'net',
+        )
+      );
 
     if (netLeaderboard.length > 0) {
       const netLeaderboardHeader = ['Position', 'Player Name', 'Handicap', 'Net', 'Brut', 'Status'];
