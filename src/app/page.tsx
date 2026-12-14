@@ -1897,6 +1897,19 @@ export default function JazelApp() {
         // Among WDs: player who completed more holes ranks higher
         return (b.wdHole || 0) - (a.wdHole || 0);
       }
+      // Did-not-finish players (not WD) go below finishers; more holes completed first.
+      {
+        const totalHoles = holes.length;
+        const countHoles = (sc: (number | null)[]) => (sc || []).filter((s: number | null) => s !== null && s > 0).length;
+        const aFinished = countHoles(a.scores || []) >= totalHoles;
+        const bFinished = countHoles(b.scores || []) >= totalHoles;
+        if (aFinished !== bFinished) return aFinished ? -1 : 1;
+        if (!aFinished && !bFinished) {
+          const aH = countHoles(a.scores || []);
+          const bH = countHoles(b.scores || []);
+          if (aH !== bH) return bH - aH;
+        }
+      }
       if (sortBy === 'stableford') {
         const aPts = calcStableford(a.scores || [], holes, a.handicap);
         const bPts = calcStableford(b.scores || [], holes, b.handicap);
@@ -11957,6 +11970,19 @@ export default function JazelApp() {
                       const bWD = b.withdrawn ? 1 : 0;
                       if (aWD !== bWD) return aWD - bWD;
                       if (aWD && bWD) return (b.wdHole || 0) - (a.wdHole || 0);
+                      // Did-not-finish players (not WD) go below finishers; more holes completed first.
+                      {
+                        const totalHoles = (scorecardData.holes || []).length;
+                        const countHoles = (sc: any) => (sc || []).filter((s: any) => s !== null && s > 0).length;
+                        const aFinished = countHoles(a.scores || []) >= totalHoles;
+                        const bFinished = countHoles(b.scores || []) >= totalHoles;
+                        if (aFinished !== bFinished) return aFinished ? -1 : 1;
+                        if (!aFinished && !bFinished) {
+                          const aH = countHoles(a.scores || []);
+                          const bH = countHoles(b.scores || []);
+                          if (aH !== bH) return bH - aH;
+                        }
+                      }
                       if (scorecardSort === 'stableford') {
                         const calcSF = (scores: (number | null)[], playerHcp: number | null) => {
                           let pts = 0;
