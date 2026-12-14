@@ -1871,7 +1871,7 @@ function TournamentsSection() {
           <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg mt-2">
             <p className="text-sm text-emerald-700">
               <strong>Scorecard:</strong> Tap the "View Scorecard" button to see the full scorecard grid
-              with per-hole scores for all players, par row, handicap index row, and totals.
+              with per-hole scores for all players, par row, handicap index row, a Net/SF row showing each player's Stableford points won on every hole, and totals.
             </p>
           </div>
 
@@ -1886,6 +1886,10 @@ function TournamentsSection() {
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
                 <span><strong>Stableford column (SF):</strong> Shows handicap-adjusted Stableford points for each player, using the same formula as the regular scorecard</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+                <span><strong>Net/SF row:</strong> Under each player's scores, the Net/SF row shows the Stableford points won on each hole (color-coded) alongside the net total</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />

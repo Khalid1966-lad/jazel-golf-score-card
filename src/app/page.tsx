@@ -1797,10 +1797,42 @@ export default function JazelApp() {
       return `<td style="padding:2px 4px;text-align:center;background:${bg};border:1px solid #d6e4ef;font-size:9pt">${scoreContent}</td>`;
     }).join('');
 
+    // Build per-hole Stableford points cells for the Net/SF row
+    const buildSFCells = (scores: (number | null)[], isWD: boolean, playerHcp: number | null) => {
+      const hcp = playerHcp && playerHcp > 0 ? Math.floor(playerHcp) : 0;
+      return scores.map((s, i) => {
+        const hole = holes[i];
+        const par = hole?.par || 4;
+        const holeHcpIndex = hole?.hcpIndex || 0;
+        const strokesRcvd = hcp > 0 ? (Math.floor(hcp / 18) + (holeHcpIndex <= (hcp % 18) ? 1 : 0)) : 0;
+        // WD: any non-played hole (null or 0) shows a dash on the amber background
+        if (isWD && (s === null || s === 0)) {
+          return `<td style="padding:1px 4px;text-align:center;background:#fffbeb;border:1px solid #d6e4ef;font-size:8pt;color:#d97706">-</td>`;
+        }
+        let content = '-';
+        if (s !== null && s > 0) {
+          const pts = sfHolePoints(s, par, strokesRcvd);
+          const color = pts >= 4 ? '#059669' : pts === 3 ? '#2563eb' : pts === 2 ? '#374151' : pts === 1 ? '#d97706' : '#9ca3af';
+          content = `<span style="font-weight:600;color:${color}">${pts}</span>`;
+        }
+        return `<td style="padding:1px 4px;text-align:center;background:${isWD ? '#fffbeb' : '#f9fafb'};border:1px solid #d6e4ef;font-size:8pt">${content}</td>`;
+      }).join('');
+    };
+
     const brutStr = (v: number) => v > 0 ? `+${v}` : v === 0 ? 'E' : `${v}`;
 
     // Sort players: by net/gross/stableford (best first), withdrawn players at the end
     // Stableford uses player handicap + hole Stroke Index (same as regular scorecard)
+    // Stableford points earned on a single hole (net score vs par)
+    const sfHolePoints = (strokes: number, par: number, strokesRcvd: number): number => {
+      const netVsPar = (strokes - strokesRcvd) - par;
+      if (netVsPar <= -3) return 5;       // Albatross
+      else if (netVsPar === -2) return 4; // Eagle
+      else if (netVsPar === -1) return 3; // Birdie
+      else if (netVsPar === 0) return 2;  // Par
+      else if (netVsPar === 1) return 1;  // Bogey
+      return 0;                           // Double bogey+
+    };
     const calcStableford = (scores: (number | null)[], holesArr: any[], playerHcp: number | null) => {
       let pts = 0;
       const hcp = playerHcp && playerHcp > 0 ? Math.floor(playerHcp) : 0;
@@ -1810,13 +1842,7 @@ export default function JazelApp() {
           const par = hole?.par || 4;
           const holeHcpIndex = hole?.hcpIndex || 0;
           const strokesRcvd = hcp > 0 ? (Math.floor(hcp / 18) + (holeHcpIndex <= (hcp % 18) ? 1 : 0)) : 0;
-          const netVsPar = (s - strokesRcvd) - par;
-          if (netVsPar <= -3) pts += 5;      // Albatross
-          else if (netVsPar === -2) pts += 4; // Eagle
-          else if (netVsPar === -1) pts += 3; // Birdie
-          else if (netVsPar === 0) pts += 2;  // Par
-          else if (netVsPar === 1) pts += 1;  // Bogey
-          // Double bogey+ = 0
+          pts += sfHolePoints(s, par, strokesRcvd);
         }
       });
       return pts;
@@ -1899,8 +1925,8 @@ export default function JazelApp() {
           <td style="padding:3px 6px;text-align:center;background:#ecfdf5;border:1px solid #d6e4ef;font-weight:700">${sfHtml}</td>
         </tr>
         <tr style="${rowBg}">
-          <td style="padding:1px 6px;border:1px solid #d6e4ef;background:${isWD ? '#fffbeb' : '#f9fafb'};font-size:8pt;font-style:italic;color:#6b7280">${isWD ? 'WD' : 'Net'}</td>
-          <td colspan="${holes.length}" style="border:1px solid #d6e4ef;background:${isWD ? '#fffbeb' : '#f9fafb'}"></td>
+          <td style="padding:1px 6px;border:1px solid #d6e4ef;background:${isWD ? '#fffbeb' : '#f9fafb'};font-size:8pt;font-style:italic;color:#6b7280">${isWD ? 'WD' : 'Net/SF'}</td>
+          ${buildSFCells(p.scores || [], isWD, p.handicap)}
           <td style="padding:2px 6px;text-align:center;background:#f0f4f8;border:1px solid #d6e4ef;font-size:8pt;font-weight:600">${netHtml}</td>
           <td style="padding:2px 6px;text-align:center;background:#ecfdf5;border:1px solid #d6e4ef;font-size:8pt;font-weight:600">${hasScores ? sfPts : ''}</td>
         </tr>`;
@@ -11965,23 +11991,17 @@ export default function JazelApp() {
                       const net = player.net;
                       const brutStr = brut > 0 ? `+${brut}` : brut === 0 ? 'E' : `${brut}`;
                       const netStr = net > 0 ? `+${net}` : net === 0 ? 'E' : `${net}`;
-                      // Stableford calculation (handicap-adjusted)
-                      let sfPoints = 0;
+                      // Stableford calculation (handicap-adjusted) — per-hole points + total
                       const playerHcp = player.handicap && player.handicap > 0 ? Math.floor(player.handicap) : 0;
-                      (player.scores || []).forEach((s: number | null, i: number) => {
-                        if (s !== null && s > 0) {
-                          const hole = scorecardData.holes?.[i];
-                          const par = hole?.par || 4;
-                          const holeHcpIndex = hole?.hcpIndex || 0;
-                          const strokesRcvd = playerHcp > 0 ? (Math.floor(playerHcp / 18) + (holeHcpIndex <= (playerHcp % 18) ? 1 : 0)) : 0;
-                          const netVsPar = (s - strokesRcvd) - par;
-                          if (netVsPar <= -3) sfPoints += 5;
-                          else if (netVsPar === -2) sfPoints += 4;
-                          else if (netVsPar === -1) sfPoints += 3;
-                          else if (netVsPar === 0) sfPoints += 2;
-                          else if (netVsPar === 1) sfPoints += 1;
-                        }
+                      const sfPerHole: (number | null)[] = (player.scores || []).map((s: number | null, i: number) => {
+                        if (s === null || s <= 0) return null;
+                        const hole = scorecardData.holes?.[i];
+                        const par = hole?.par || 4;
+                        const holeHcpIndex = hole?.hcpIndex || 0;
+                        const strokesRcvd = playerHcp > 0 ? (Math.floor(playerHcp / 18) + (holeHcpIndex <= (playerHcp % 18) ? 1 : 0)) : 0;
+                        return getStablefordPointsEarned(s, par, strokesRcvd);
                       });
+                      const sfPoints = sfPerHole.reduce<number>((acc, p) => acc + (p ?? 0), 0);
                       return (
                         <Fragment key={pIdx}>
                           {/* Player Name Row — Raw strokes per hole + Brut total */}
@@ -12084,12 +12104,28 @@ export default function JazelApp() {
                               ) : '-'}
                             </td>
                           </tr>
-                          {/* Net Row — Net total only */}
+                          {/* Net/SF Row — per-hole Stableford points + Net total */}
                           <tr className={`border-t border-b ${isWD ? 'opacity-60' : ''}`} style={{borderColor: '#d6e4ef'}}>
                             <td className="sticky left-0 z-10 px-2 py-1 border-r text-[10px] text-muted-foreground italic" style={{borderColor: '#d6e4ef', backgroundColor: isWD ? '#fffbeb' : '#fafbfc'}}>
-                              {isWD ? 'WD' : 'Net'}
+                              {isWD ? 'WD' : 'Net/SF'}
                             </td>
-                            <td colSpan={scorecardData.holes?.length || 18} className="border-r" style={{borderColor: '#d6e4ef', backgroundColor: isWD ? '#fffbeb' : '#fafbfc'}}></td>
+                            {player.scores?.map((score: number | null, sIdx: number) => {
+                              const sfPt = sfPerHole[sIdx];
+                              if (isWD && (score === null || score === 0)) {
+                                return (
+                                  <td key={`sf-${sIdx}`} className="px-1 py-0.5 text-center text-[10px] text-amber-500" style={{backgroundColor: '#fffbeb'}}>
+                                    -
+                                  </td>
+                                );
+                              }
+                              return (
+                                <td key={`sf-${sIdx}`} className="px-1 py-0.5 text-center text-[10px]" style={{backgroundColor: isWD ? '#fffbeb' : '#fafbfc'}}>
+                                  {sfPt !== null && sfPt !== undefined ? (
+                                    <span className={`font-semibold ${getStablefordPointsColor(sfPt)}`}>{sfPt}</span>
+                                  ) : '-'}
+                                </td>
+                              );
+                            })}
                             <td className="px-2 py-0.5 text-center text-[10px] font-semibold border-l" style={{borderColor: '#d6e4ef', backgroundColor: '#f0f4f8'}}>
                               {isWD ? (
                                 <span className="text-amber-600">WD</span>
