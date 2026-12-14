@@ -51,6 +51,36 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import SplashScreen from '@/components/SplashScreen';
 import { useAppUpdate } from '@/components/PWAProvider';
 
+// Copy text safely: use the Clipboard API when allowed, then fall back to the
+// legacy execCommand path if the browser denies write permission.
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Permission denied or unavailable — try the legacy fallback below.
+  }
+
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
 // Types
 interface CourseHole {
   id: string;
@@ -12292,16 +12322,24 @@ export default function JazelApp() {
                       navigator.share({
                         title: `${t.name} - Scorecard`,
                         text: text,
-                      }).catch(() => {
-                        navigator.clipboard.writeText(text).then(() => {
-                          toast.success('Scorecard copied to clipboard!');
+                      }).catch((err) => {
+                        // Cancelling the native share sheet is not an error.
+                        if (err instanceof DOMException && err.name === 'AbortError') return;
+                        return copyTextToClipboard(text).then((copied) => {
+                          if (copied) {
+                            toast.success('Scorecard copied to clipboard!');
+                          } else {
+                            toast.error('Could not copy to clipboard');
+                          }
                         });
                       });
                     } else {
-                      navigator.clipboard.writeText(text).then(() => {
-                        toast.success('Scorecard copied to clipboard!');
-                      }).catch(() => {
-                        toast.error('Could not copy to clipboard');
+                      copyTextToClipboard(text).then((copied) => {
+                        if (copied) {
+                          toast.success('Scorecard copied to clipboard!');
+                        } else {
+                          toast.error('Could not copy to clipboard');
+                        }
                       });
                     }
                   }}

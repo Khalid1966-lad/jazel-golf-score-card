@@ -8,6 +8,38 @@ interface SplashScreenProps {
   onClose: () => void;
 }
 
+// Deterministic particle layouts keep the server and client markup identical
+// (Math.random() during render causes React hydration mismatches).
+function createSeededRandom(seed: number) {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const nextParticleRandom = createSeededRandom(20261214);
+
+const floatingLines = Array.from({ length: 6 }, () => ({
+  width: 80 + nextParticleRandom() * 120,
+  opacity: 0.08 + nextParticleRandom() * 0.12,
+  left: nextParticleRandom() * 100,
+  top: 15 + nextParticleRandom() * 70,
+  duration: 6 + nextParticleRandom() * 4,
+  delay: nextParticleRandom() * 3,
+}));
+
+const stars = Array.from({ length: 20 }, () => ({
+  size: 1 + nextParticleRandom() * 2,
+  opacity: 0.2 + nextParticleRandom() * 0.4,
+  left: nextParticleRandom() * 100,
+  top: nextParticleRandom() * 100,
+  duration: 3 + nextParticleRandom() * 3,
+  delay: nextParticleRandom() * 2,
+}));
+
 export default function SplashScreen({ version, onClose }: SplashScreenProps) {
   const [visible, setVisible] = useState(true);
   const [exiting, setExiting] = useState(false);
@@ -89,49 +121,49 @@ export default function SplashScreen({ version, onClose }: SplashScreenProps) {
             />
 
             {/* Subtle floating lines */}
-            {[...Array(6)].map((_, i) => (
+            {floatingLines.map((line, i) => (
               <motion.div
                 key={i}
                 className="absolute h-px"
                 style={{
-                  width: `${80 + Math.random() * 120}px`,
-                  background: `linear-gradient(to right, transparent, rgba(138,176,209,${0.08 + Math.random() * 0.12}), transparent)`,
-                  left: `${Math.random() * 100}%`,
-                  top: `${15 + Math.random() * 70}%`,
+                  width: `${line.width}px`,
+                  background: `linear-gradient(to right, transparent, rgba(138,176,209,${line.opacity}), transparent)`,
+                  left: `${line.left}%`,
+                  top: `${line.top}%`,
                 }}
                 animate={{
                   x: [-30, 30, -30],
                   opacity: [0, 1, 0],
                 }}
                 transition={{
-                  duration: 6 + Math.random() * 4,
+                  duration: line.duration,
                   repeat: Infinity,
-                  delay: Math.random() * 3,
+                  delay: line.delay,
                   ease: 'easeInOut',
                 }}
               />
             ))}
 
             {/* Tiny star-like dots */}
-            {[...Array(20)].map((_, i) => (
+            {stars.map((star, i) => (
               <motion.div
                 key={`star-${i}`}
                 className="absolute rounded-full"
                 style={{
-                  width: `${1 + Math.random() * 2}px`,
-                  height: `${1 + Math.random() * 2}px`,
-                  backgroundColor: `rgba(138,176,209,${0.2 + Math.random() * 0.4})`,
-                  left: `${Math.random() * 100}%`,
-                  top: `${Math.random() * 100}%`,
+                  width: `${star.size}px`,
+                  height: `${star.size}px`,
+                  backgroundColor: `rgba(138,176,209,${star.opacity})`,
+                  left: `${star.left}%`,
+                  top: `${star.top}%`,
                 }}
                 animate={{
                   opacity: [0.2, 0.8, 0.2],
                   scale: [0.8, 1.2, 0.8],
                 }}
                 transition={{
-                  duration: 3 + Math.random() * 3,
+                  duration: star.duration,
                   repeat: Infinity,
-                  delay: Math.random() * 2,
+                  delay: star.delay,
                   ease: 'easeInOut',
                 }}
               />
