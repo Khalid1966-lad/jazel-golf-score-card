@@ -1530,13 +1530,18 @@ export default function JazelApp() {
     setActiveTab(tab);
     localStorage.setItem('jazel_active_tab', tab);
   };
-  const [activeTab, setActiveTab] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('jazel_active_tab');
-      if (stored && validTabs.includes(stored)) return stored;
+  const [activeTab, setActiveTab] = useState('weather');
+
+  // Restore the last active tab only after hydration. localStorage is not
+  // available during SSR, so reading it in the initializer made the client
+  // render a different tab than the server and caused a hydration mismatch.
+  useEffect(() => {
+    const stored = localStorage.getItem('jazel_active_tab');
+    if (stored && validTabs.includes(stored)) {
+      setActiveTab(stored);
     }
-    return 'weather';
-  });
+    // validTabs is a static list; run once on mount.
+  }, []);
   const [user, setUser] = useState<User | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const [distanceUnit, setDistanceUnit] = useState<'yards' | 'meters'>('yards');
