@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jazel-golf-v1.8.0';
+const CACHE_NAME = 'jazel-golf-v1.8.1';
 const OFFLINE_URL = '/offline.html';
 
 // Assets to cache immediately on install

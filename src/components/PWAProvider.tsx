@@ -6,7 +6,7 @@ import { Download, X, Share, PlusSquare, RefreshCw, CheckCircle2, AlertTriangle,
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Current app version - should match package.json
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 
 export type UpdateStatus = 'idle' | 'checking' | 'available' | 'upToDate' | 'error';
 
