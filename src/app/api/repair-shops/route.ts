@@ -36,11 +36,6 @@ export async function GET(request: NextRequest) {
       isActive: boolean;
       country?: string;
       city?: string;
-      OR?: Array<{
-        name?: { contains: string; mode: 'insensitive' };
-        manager?: { contains: string; mode: 'insensitive' };
-        description?: { contains: string; mode: 'insensitive' };
-      }>;
     } = { isActive: true };
 
     if (country && country !== 'all') {
@@ -51,15 +46,7 @@ export async function GET(request: NextRequest) {
       where.city = city;
     }
 
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { manager: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-      ];
-    }
-
-    const shops = await db.repairShop.findMany({
+    let shops = await db.repairShop.findMany({
       where,
       orderBy: [
         { country: 'asc' },
@@ -67,6 +54,22 @@ export async function GET(request: NextRequest) {
         { name: 'asc' },
       ],
     });
+
+    // Case-insensitive search is done in JS, NOT via Prisma's `mode: 'insensitive'`
+    // (that option is only supported on PostgreSQL/MongoDB and throws at runtime on
+    // SQLite). JS filtering keeps dev (SQLite) and prod (PostgreSQL) behavior
+    // identical — same pattern as the /api/courses search. The table is small and
+    // this route has no pagination, so the cost is negligible.
+    if (search) {
+      const q = search.toLowerCase().trim();
+      if (q) {
+        shops = shops.filter(shop =>
+          shop.name.toLowerCase().includes(q) ||
+          (shop.manager || '').toLowerCase().includes(q) ||
+          (shop.description || '').toLowerCase().includes(q)
+        );
+      }
+    }
 
     // Get unique countries and cities for filters
     const allShops = await db.repairShop.findMany({

@@ -149,13 +149,27 @@ export async function PUT(request: NextRequest) {
 
     // Add new members
     if (usersToAdd.length > 0) {
-      await db.userGroup.createMany({
-        data: usersToAdd.map(userId => ({
-          userId,
-          groupId
-        })),
-        skipDuplicates: true
-      });
+      // NOTE: no `skipDuplicates` here — that option is not supported by the
+      // SQLite provider (local dev) and its generated client types omit it.
+      // `usersToAdd` is already de-duplicated against existing memberships
+      // above; a unique-constraint hit from a concurrent request is caught
+      // and ignored below, which matches the intent of skipDuplicates on
+      // both SQLite (dev) and PostgreSQL (prod).
+      try {
+        await db.userGroup.createMany({
+          data: usersToAdd.map(userId => ({
+            userId,
+            groupId
+          })),
+        });
+      } catch (insertErr) {
+        const code = (insertErr as { code?: string })?.code;
+        if (code !== 'P2002') {
+          // P2002 = unique constraint violation (membership already created
+          // concurrently) — safe to ignore, same net effect as skipDuplicates.
+          throw insertErr;
+        }
+      }
     }
 
     // Remove old members

@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset",
     "db:seed": "bun run prisma/seed.ts",
+    "schema:check": "node prisma/check-schema-sync.mjs",
     "env:sqlite": "cp prisma/schema.prisma prisma/schema.backup.prisma && cat prisma/schema.sqlite.prisma > prisma/schema.prisma",
     "env:postgres": "cp prisma/schema.postgresql.prisma prisma/schema.prisma",
     "vercel:prepare": "cp prisma/schema.postgresql.prisma prisma/schema.prisma && prisma generate",
