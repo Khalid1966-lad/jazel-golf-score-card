@@ -2725,6 +2725,22 @@ export default function AdminPage() {
 
       if (response.ok) {
         toast({ title: 'Success', description: 'Player assigned to group' });
+        // Hint: if the target group already has an active scoring round, tell the admin
+        // when the late-added player will become visible to the group scorer
+        try {
+          const playerName = selectedTournament.participants?.find(p => p.userId === userId)?.user?.name || 'The player';
+          const scoringRes = await fetch(`/api/tournaments/scoring?tournamentId=${selectedTournament.id}&groupLetter=${groupLetter}&_t=${Date.now()}`, { cache: 'no-store' });
+          if (scoringRes.ok) {
+            const scoringData = await scoringRes.json();
+            const hasActiveRound = (scoringData.scoringRounds || []).some((r: { status?: string }) => r.status === 'active');
+            if (hasActiveRound) {
+              toast({
+                title: 'Note: live scoring in progress',
+                description: `Group ${groupLetter} has an active scoring round. ${playerName} will appear in the scorer's scorecard the next time it is opened (blank scores for all holes).`,
+              });
+            }
+          }
+        } catch { /* hint is optional — never block the assignment */ }
         // Close the dialog
         setAssignPlayerDialogOpen(false);
         // Refresh groups data with cache-busting

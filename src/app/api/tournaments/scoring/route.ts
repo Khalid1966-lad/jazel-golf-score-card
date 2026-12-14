@@ -109,9 +109,89 @@ export async function POST(request: NextRequest) {
             where: { id: existingScoring.roundId },
             include: { scores: { orderBy: { holeNumber: 'asc' } } },
           });
+
+          // Reconcile late-added participants: if players were added to this group AFTER
+          // scoring started, append them to the round's player list.
+          // Append-only: existing playerIndexes stay stable, so all recorded scores are untouched.
+          let updatedRound = existingRound;
+          try {
+            if (existingRound) {
+              const currentParticipants = await db.tournamentParticipant.findMany({
+                where: { tournamentId, groupLetter },
+                include: { user: { select: { id: true, name: true, handicap: true, avatar: true } } },
+                orderBy: { positionInGroup: 'asc' },
+              });
+
+              const playerNames: Array<{ id?: string; name: string; avatar?: string | null; handicap?: number | null; userId?: string }> = existingRound.playerNames
+                ? JSON.parse(existingRound.playerNames)
+                : [];
+
+              const knownUserIds = new Set<string>([
+                existingScoring.scorerId,
+                ...playerNames.map(p => p.userId).filter((u): u is string => Boolean(u)),
+              ]);
+
+              const newParticipants = currentParticipants.filter(p => !knownUserIds.has(p.userId));
+
+              if (newParticipants.length > 0) {
+                const holes = tournament.course.holes;
+                let nextIndex = playerNames.length + 1; // scorer = 0, others = 1..playerNames.length
+
+                // 1. Update playerNames first (self-healing: a retry never duplicates entries)
+                newParticipants.forEach((p) => {
+                  playerNames.push({
+                    id: p.userId,
+                    name: p.user.name || 'Unknown',
+                    avatar: p.user.avatar,
+                    handicap: p.user.handicap,
+                    userId: p.userId,
+                  });
+                });
+
+                await db.round.update({
+                  where: { id: existingRound.id },
+                  data: { playerNames: JSON.stringify(playerNames) },
+                });
+
+                // 2. Then create blank score rows for the new indices (createMany is
+                //    unique-constraint safe: these playerIndexes did not exist before)
+                const newScoreRows: Array<{ roundId: string; holeNumber: number; strokes: number; putts: number; playerIndex: number }> = [];
+                newParticipants.forEach((p) => {
+                  holes.forEach(hole => {
+                    newScoreRows.push({
+                      roundId: existingRound.id,
+                      holeNumber: hole.holeNumber,
+                      strokes: 0,
+                      putts: 0,
+                      playerIndex: nextIndex,
+                    });
+                  });
+                  nextIndex++;
+                });
+                try {
+                  await db.roundScore.createMany({ data: newScoreRows });
+                } catch (scoreErr) {
+                  // Rows already created by a concurrent request — safe to ignore;
+                  // PUT upserts recreate any missing rows on the next save anyway.
+                  console.warn('[Scoring] Score rows for late-added participants already exist:', scoreErr);
+                }
+
+                updatedRound = await db.round.findUnique({
+                  where: { id: existingRound.id },
+                  include: { scores: { orderBy: { holeNumber: 'asc' } } },
+                });
+
+                console.log(`[Scoring] Appended ${newParticipants.length} late-added participant(s) to scoring round ${existingRound.id} (group ${groupLetter})`);
+              }
+            }
+          } catch (reconcileErr) {
+            console.error('[Scoring] Failed to reconcile late-added participants:', reconcileErr);
+            // Fall back to returning the unmodified round
+          }
+
           return NextResponse.json({
             scoringRound: existingScoring,
-            round: existingRound,
+            round: updatedRound,
             tournament,
             message: 'Active scoring round already exists for this group',
           });
@@ -544,6 +624,13 @@ export async function PUT(request: NextRequest) {
                   ? JSON.parse(scoringRoundInfo.round.playerNames)
                   : [];
                 const addIdx = playerNames.findIndex((p: { userId: string }) => p.userId === participant.userId);
+                if (addIdx === -1) {
+                  // Participant not part of this scoring round's player list (e.g. added to the
+                  // group after scoring started). Skip: do NOT fall back to index 0 — that would
+                  // overwrite the participant's gross/net with the scorer's scores.
+                  console.warn('[PUT SCORING] Skipping participant not in scoring round player list:', participant.userId);
+                  continue;
+                }
                 playerIndex = addIdx + 1;
               }
 
